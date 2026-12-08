@@ -1,0 +1,83 @@
+# Build, test and deploy the Angular dashboard to IIS.
+#
+# Runs on a self-hosted Windows runner installed on the IIS machine
+# (GitHub's cloud runners cannot reach D:\Sites on the office network).
+# Register the runner under: Settings -> Actions -> Runners -> New self-hosted runner -> Windows.
+# Node.js 22+ must be installed on that machine.
+
+name: Deploy Dashboard
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# Never run two deployments at the same time; a newer push waits for the current one.
+concurrency:
+  group: deploy-dashboard
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  DEPLOY_PATH: D:\Sites\JiraDashboard
+  BUILD_OUTPUT: dist\Jira-Enterprise-Dashboard\browser
+
+jobs:
+  build-and-deploy:
+    name: Build, test and deploy
+    runs-on: [self-hosted, windows]
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Show Node and npm versions
+        shell: powershell
+        run: |
+          node -v
+          npm -v
+
+      - name: Install dependencies
+        shell: powershell
+        run: npm ci
+
+      - name: Run backend tests
+        shell: powershell
+        run: npm run test:server
+
+      - name: Build Angular application
+        shell: powershell
+        run: npm run build
+
+      - name: Check build output
+        shell: powershell
+        run: |
+          if (-not (Test-Path "$env:BUILD_OUTPUT\index.html")) {
+            Write-Error "Build output not found at $env:BUILD_OUTPUT"
+            exit 1
+          }
+
+      - name: Deploy to IIS
+        shell: powershell
+        run: |
+          New-Item -ItemType Directory -Force -Path $env:DEPLOY_PATH | Out-Null
+          # /MIR makes the site folder an exact copy of the build output
+          # (removes files that are no longer in the build), like the old Jenkins rmdir + xcopy.
+          robocopy $env:BUILD_OUTPUT $env:DEPLOY_PATH /MIR /R:2 /W:5 /NFL /NDL /NP
+          # robocopy exit codes 0-7 mean success; 8 and above are failures.
+          if ($LASTEXITCODE -ge 8) {
+            Write-Error "robocopy failed with exit code $LASTEXITCODE"
+            exit 1
+          }
+          Write-Host "Deployed to $env:DEPLOY_PATH"
+          exit 0
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-build-${{ github.sha }}
+          path: ${{ env.BUILD_OUTPUT }}
+          retention-days: 14
