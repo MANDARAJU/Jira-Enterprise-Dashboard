@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { Jira } from './services/jira';
 
 @Component({
@@ -30,7 +30,7 @@ export class App implements OnInit {
   loading = false;
   errorMessage = '';
 
-  constructor(private jira: Jira) {}
+  constructor(private jira: Jira, private cdr: ChangeDetectorRef) {}
 
   ngOnInit(): void {
     this.loadDashboard();
@@ -124,6 +124,7 @@ export class App implements OnInit {
         console.log('PROJECTS:', this.projects.length);
         console.log('STATUS BREAKDOWN:', this.statusBreakdown.length);
         this.loading = false;
+        this.cdr.markForCheck();
 
       },
 
@@ -147,6 +148,7 @@ export class App implements OnInit {
         this.errorMessage =
           'Jira dashboard data could not be loaded. Please try again.';
         this.loading = false;
+        this.cdr.markForCheck();
       }
 
     });
