@@ -4,6 +4,11 @@
 # (GitHub's cloud runners cannot reach D:\Sites on the office network).
 # Register the runner under: Settings -> Actions -> Runners -> New self-hosted runner -> Windows.
 # Node.js 22+ must be installed on that machine.
+#
+# npm is called as npm.cmd: the runner service account (NETWORK SERVICE) has the default
+# Restricted execution policy, which blocks the npm.ps1 shim that plain `npm` resolves to.
+# The IIS web.config (API proxy + Angular routes) lives in public/ so every build ships it;
+# robocopy /MIR would otherwise delete it from the site folder.
 
 name: Deploy Dashboard
 
@@ -38,19 +43,19 @@ jobs:
         shell: powershell
         run: |
           node -v
-          npm -v
+          npm.cmd -v
 
       - name: Install dependencies
         shell: powershell
-        run: npm ci
+        run: npm.cmd ci
 
       - name: Run backend tests
         shell: powershell
-        run: npm run test:server
+        run: npm.cmd run test:server
 
       - name: Build Angular application
         shell: powershell
-        run: npm run build
+        run: npm.cmd run build
 
       - name: Check build output
         shell: powershell
