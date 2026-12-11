@@ -54,3 +54,9 @@ Thumbs.db
 !.env.example
 db-backups/
 logs/
+
+# Local backups and data dumps (never commit: may contain real Jira/database data)
+*.backup
+*.backup[0-9]*
+*.dump
+jira-response.json
